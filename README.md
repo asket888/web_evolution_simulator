@@ -17,13 +17,26 @@ rewritten in TypeScript. The Python version is the reference for the simulation 
   pink fish – predators, gray dots – food, a pale face with crossed-out eyes and the tongue out – a dead herbivore
   (a body for predators), a pale fish belly up – a dead predator (it floats up to the surface);
   light and dark theme follow the system, the wobble of the lines stops if the system asks to reduce motion
+- the most successful creatures stand out: every generation starts pale and small; a herbivore turns from pale
+  green to yellow and grows with every food it eats (fully at 15), a predator from pale pink to red with every body
+  (fully at 8) – only the picture grows, the physics does not change
 - one row of playback controls: Play / Pause, speed ½× · 1× · 5× (1× = 10 ticks per second, the same on any screen),
   **+10 gens** fast-forward, **New world**
 - a generation lasts 300 ticks (30 s at 1×); between generations the aquarium fades into fog with the number
   of the next generation and a short summary of the finished one
 - **New world**: starts over with a new random world
-- **Herbivores** (5–50, step 5), **Predators** (0–5) and **Food** (10–30, step 5) counters: changing a number starts
-  a new world with it
+- **Herbivores** (5–50, step 5), **Predators** (0–5) and **Food** (10–30, step 5) counters and the
+  **Herbivores fight back** and **Rocks** switches: changing one starts a new world with it
+- the horn: a herbivore that has eaten 15 food in a generation (fully grown) turns orange and grows a unicorn horn.
+  A predator smaller than it cannot kill it and does not chase it; a bigger (well-fed) predator can, but killing it
+  costs 8 energy, more than the body gives. The horn also hurts any predator that touches it (2 energy a tick).
+  Predators feel horned herbivores nearby and are born cautious: they turn away from them (an instinct, like
+  hunting; evolution tunes how much). A horned herbivore fears only bigger predators; with **Herbivores fight back**
+  it goes for smaller predators it sees
+- rocks (switch, off by default): 1–3 random stones of irregular shape covering 6–21% of the aquarium (never more
+  than 25%), the same for the whole world. They work like the walls: creatures bump into them, slide along them and
+  pay the wall penalty for touching; herbivores feel them through the same wall inputs. They do not hide anything:
+  creatures see through them
 - stats of the last finished generation and a chart: herbivores / predators survived and herbivores killed by generation
 
 The rules are the same as in the Python version (see its README for how herbivores, predators and evolution work),

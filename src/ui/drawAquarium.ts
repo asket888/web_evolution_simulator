@@ -1,6 +1,7 @@
-import type { Creature } from '../sim/creature.ts'
+import { Organism, type Creature } from '../sim/creature.ts'
+import type { Rock } from '../sim/rocks.ts'
 import type { World } from '../sim/world.ts'
-import { readPalette, withAlpha, type Palette } from './palette.ts'
+import { mix, readPalette, withAlpha, type Palette } from './palette.ts'
 
 /*
  * Doodle drawing of the aquarium: ink outlines with a slight hand-drawn wobble, pastel fills.
@@ -42,6 +43,7 @@ export function drawAquarium(ctx: CanvasRenderingContext2D, world: World, time =
 
   drawWater(pen, size)
   drawWalls(pen, size) // under the creatures, so a creature at the glass is seen whole
+  drawRocks(pen, world.rocks)
   for (const food of world.foods) {
     blob(pen, pen.px(food.x), pen.py(food.y), FOOD_RADIUS * scale, idOf(food) * 7)
     fillAndStroke(pen, p.inkSoft, null)
@@ -114,7 +116,7 @@ function drawTadpole(pen: Pen, org: Creature) {
   const id = idOf(org)
   const x = pen.px(org.x)
   const y = pen.py(org.y)
-  const r = org.radius * pen.scale
+  const r = org.drawRadius * pen.scale
   const a = heading(org)
   const back = [-Math.cos(a), -Math.sin(a)]
   const side = [-back[1], back[0]]
@@ -133,13 +135,35 @@ function drawTadpole(pen: Pen, org: Creature) {
   }
   fillAndStroke(pen, null, p.ink)
 
+  // pale green at birth, more yellow (and bigger, see drawRadius) with every meal; orange with the horn
+  const horned = org instanceof Organism && org.horned
   blob(pen, x, y, r, id)
-  fillAndStroke(pen, p.green, p.ink)
+  fillAndStroke(pen, horned ? p.orange : mix(mix(p.green, p.paper, 0.45), p.yellow, org.fed), p.ink)
 
   // eye, looking where it swims
   ctx.beginPath()
   ctx.arc(x + Math.cos(a) * r * 0.45 + side[0] * r * 0.25, y + Math.sin(a) * r * 0.45 + side[1] * r * 0.25, r * 0.17, 0, 2 * Math.PI)
   fillAndStroke(pen, p.ink, null)
+
+  // a fully fed herbivore grows a straight unicorn horn on its forehead: predators cannot kill it any more
+  if (horned) {
+    const fwd = [Math.cos(a), Math.sin(a)]
+    const at = (along: number, across: number) => [x + (fwd[0] * along + side[0] * across) * r, y + (fwd[1] * along + side[1] * across) * r] as const
+    const thin = Math.max(1, r * 0.14)
+    ctx.beginPath()
+    ctx.moveTo(...at(0.75, 0.27))
+    ctx.lineTo(...at(1.85, 0.03)) // the tip, straight ahead
+    ctx.lineTo(...at(0.8, -0.22))
+    ctx.closePath()
+    fillAndStroke(pen, p.paper, p.ink, thin)
+    // the spiral of a unicorn horn: two slanted strokes across it
+    ctx.beginPath()
+    for (const t of [1.08, 1.38]) {
+      ctx.moveTo(...at(t, 0.15 - (t - 0.78) * 0.12))
+      ctx.lineTo(...at(t + 0.12, -0.13 + (t - 0.78) * 0.1))
+    }
+    fillAndStroke(pen, null, p.ink, thin * 0.8)
+  }
 }
 
 /** A dead herbivore: a pale round face with crossed-out eyes and the tongue out (always drawn upright). */
@@ -147,7 +171,7 @@ function drawBody(pen: Pen, org: Creature) {
   const { ctx, p } = pen
   const x = pen.px(org.x)
   const y = pen.py(org.y)
-  const r = org.radius * pen.scale
+  const r = org.drawRadius * pen.scale
   const thin = Math.max(1, r * 0.13) // details are tiny: a finer pen than the outline
 
   blob(pen, x, y, r, idOf(org))
@@ -174,7 +198,7 @@ function drawBody(pen: Pen, org: Creature) {
 function drawFish(pen: Pen, pred: Creature) {
   const { ctx, p } = pen
   const id = idOf(pred)
-  const r = pred.radius * pen.scale
+  const r = pred.drawRadius * pen.scale
   const alive = pred.alive
   const goingLeft = Math.cos(heading(pred)) < 0
   const a = alive ? heading(pred) : goingLeft ? Math.PI : 0
@@ -189,7 +213,8 @@ function drawFish(pen: Pen, pred: Creature) {
     const ly = fy * side
     return [x + (fx * cos - ly * sin) * r, y + (fx * sin + ly * cos) * r]
   }
-  const fill = alive ? p.pink : withAlpha(p.pink, 0.55)
+  // pale pink at birth, red (and bigger, see drawRadius) with every body eaten
+  const fill = alive ? mix(mix(p.pink, p.paper, 0.35), p.red, pred.fed) : withAlpha(p.pink, 0.55)
   const line = alive ? p.ink : p.inkSoft
 
   // the body is longer than wide: shifted back so that the nose is at the creature's radius (where it hits a wall)
@@ -264,6 +289,41 @@ function drawWater(pen: Pen, size: number) {
 }
 
 /** The glass of the aquarium: a rectangle drawn twice by a shaky hand. */
+/**
+ * Rocks: each is a few overlapping circles drawn as one stone. The ink outlines of all circles go first and the fill
+ * over them, so only the outer outline stays visible; then a few hand-drawn cracks and specks.
+ */
+function drawRocks(moving: Pen, rocks: readonly Rock[]) {
+  const pen = { ...moving, boil: 0 } // stones stand still: no hand-drawn wobble
+  const { ctx, p, scale } = pen
+  const stone = mix(mix(p.paper, p.inkSoft, 0.32), p.blue, 0.12)
+  rocks.forEach((rock, k) => {
+    const shape = (fill: string | null, stroke: string | null, width: number) =>
+      rock.circles.forEach((c, i) => {
+        blob(pen, pen.px(c.x), pen.py(c.y), c.r * scale, 1000 + k * 37 + i * 11)
+        fillAndStroke(pen, fill, stroke, width)
+      })
+    shape(null, p.ink, pen.ink * 2)
+    shape(stone, null, 0)
+    // texture: a crack on the main circle and a few specks on the lobes
+    const main = rock.circles[0]
+    const cx = pen.px(main.x)
+    const cy = pen.py(main.y)
+    const r = main.r * scale
+    const a = noise(k * 13, 3) * Math.PI
+    ctx.beginPath()
+    ctx.moveTo(cx - Math.cos(a) * r * 0.45, cy - Math.sin(a) * r * 0.45)
+    ctx.lineTo(cx + Math.cos(a + 0.5) * r * 0.05, cy + Math.sin(a + 0.5) * r * 0.05)
+    ctx.lineTo(cx + Math.cos(a) * r * 0.35, cy + Math.sin(a) * r * 0.35)
+    fillAndStroke(pen, null, withAlpha(p.ink, 0.45), pen.ink * 0.8)
+    rock.circles.slice(1).forEach((c, i) => {
+      ctx.beginPath()
+      ctx.arc(pen.px(c.x) + noise(k, i) * c.r * scale * 0.3, pen.py(c.y) + noise(i, k) * c.r * scale * 0.3, pen.ink * 0.9, 0, 2 * Math.PI)
+      fillAndStroke(pen, withAlpha(p.ink, 0.4), null)
+    })
+  })
+}
+
 function drawWalls(pen: Pen, size: number) {
   const { ctx, p } = pen
   const inset = pen.ink * 0.9 // the line hugs the edge of the canvas

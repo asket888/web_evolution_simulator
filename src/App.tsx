@@ -52,6 +52,23 @@ interface WorldSetup {
   herbivores: number
   predators: number
   food: number
+  fightBack: boolean
+  rocks: boolean
+}
+
+/** A hand-drawn checkbox; changing it starts a new world. */
+function Toggle({ label, checked, onChange }: { label: string; checked: boolean; onChange: (checked: boolean) => void }) {
+  return (
+    <label className="toggle">
+      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+      <span className="box" aria-hidden="true">
+        <svg className="doodle-line" viewBox="0 0 20 20">
+          <path d="M4 10.5 L8.3 14.6 L16.2 4.8" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </span>
+      {label}
+    </label>
+  )
 }
 
 function App() {
@@ -66,6 +83,8 @@ function App() {
     herbivores: defaultSettings.org_num,
     predators: defaultSettings.pred_num,
     food: defaultSettings.food_num,
+    fightBack: defaultSettings.org_fight_back,
+    rocks: defaultSettings.rocks,
   }))
   const [playing, setPlaying] = useState(true)
   const [speed, setSpeed] = useState(DEFAULT_SPEED)
@@ -79,6 +98,8 @@ function App() {
       pred_num: setup.predators,
       pred_create: setup.predators > 0,
       food_num: setup.food,
+      org_fight_back: setup.fightBack,
+      rocks: setup.rocks,
     })
     skipLeft.current = 0
     transition.current = null
@@ -193,6 +214,19 @@ function App() {
         />
       </section>
 
+      <section className="toggles">
+        <Toggle
+          label="Herbivores fight back"
+          checked={setup.fightBack}
+          onChange={(fightBack) => setSetup({ ...setup, seed: randomSeed(), fightBack })}
+        />
+        <Toggle
+          label="Rocks"
+          checked={setup.rocks}
+          onChange={(rocks) => setSetup({ ...setup, seed: randomSeed(), rocks })}
+        />
+      </section>
+
       <svg className="divider doodle-line" viewBox="0 0 320 12" preserveAspectRatio="none" aria-hidden="true">
         <path
           d="M2 6 C 22 1, 38 11, 58 6 S 98 1, 118 6 S 158 11, 178 6 S 218 1, 238 6 S 278 11, 298 6 S 314 4, 318 6"
@@ -229,20 +263,25 @@ function App() {
       </section>
 
       {last && view && (
-        <section className="stats">
-          <h2>Generation {last.generation}</h2>
+        <details className="stats">
+          <summary>
+            <h2>Generation {last.generation} stats</h2>
+            <svg className="chevron" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M3.5 6 C 6 8.5, 7 10, 8 11 C 9 9.8, 10.5 8.2, 12.5 5.6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </summary>
           <p>
             <b className="mark herbivore">Herbivores</b> survived {last.survived}/{last.count} · killed {last.killed} · died{' '}
             {last.died} · energy best {last.best.toFixed(1)}, avg {last.avg.toFixed(1)}
           </p>
           {last.predCount > 0 && (
             <p>
-              <b className="mark predator">Predators</b> survived {last.predSurvived}/{last.predCount} · bodies eaten{' '}
-              {last.bodiesEaten} · energy avg {last.predAvg.toFixed(1)}
+              <b className="mark predator">Predators</b> survived {last.predSurvived}/{last.predCount} · eaten {last.bodiesEaten} ·
+              energy best {last.predBest.toFixed(1)}, avg {last.predAvg.toFixed(1)}
             </p>
           )}
           <HistoryChart history={view.history} />
-        </section>
+        </details>
       )}
     </main>
   )

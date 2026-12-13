@@ -11,8 +11,11 @@ export interface GenerationStats {
   died: number // starved or lost energy on walls / collisions
   bodiesEaten: number
   predSurvived: number
+  predBest: number // predator energy
   predCount: number
   predAvg: number
+  predKilled: number // predators killed by horns
+  predWounds: number // horn hits on predators
 }
 
 export function generationStats(generation: number, organisms: Organism[], predators: Predator[]): GenerationStats {
@@ -31,6 +34,9 @@ export function generationStats(generation: number, organisms: Organism[], preda
     bodiesEaten: organisms.filter((o) => o.eaten).length,
     predSurvived: predators.filter((p) => p.fitness > 0).length,
     predCount: predators.length,
+    predBest: predators.length ? Math.max(...predators.map((p) => p.fitness)) : 0,
     predAvg: predators.length ? predators.reduce((s, p) => s + p.fitness, 0) / predators.length : 0,
+    predKilled: predators.filter((p) => p.killedByPrey).length,
+    predWounds: predators.reduce((s, p) => s + p.wounds, 0),
   }
 }

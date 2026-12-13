@@ -44,8 +44,15 @@ export function herbivoreInstinctBrain(random: Random, inodes: number, hnodes: n
  * (target direction minus own velocity, so it does not overshoot too much); the other neurons and all weights get
  * gaussian noise, so every predator is a bit different and evolution has something to build on.
  */
-export function instinctBrain(random: Random, inodes: number, hnodes: number, onodes: number, noise: number): Brain {
-  // inputs: 0-1 velocity, 2-3 prey, 4-5 neighbour, 6-7 body
+export function instinctBrain(
+  random: Random,
+  inodes: number,
+  hnodes: number,
+  onodes: number,
+  noise: number,
+  caution = 0, // how hard a horned herbivore nearby pushes away (inputs 8-9); 0: those inputs start silent
+): Brain {
+  // inputs: 0-1 velocity, 2-3 prey, 4-5 neighbour, 6-7 body, 8-9 horned herbivore (danger)
   const TARGET = 1.5 // how hard the direction to the target pulls (distances saturate tanh quickly)
   const DAMPING = 2 // how much the own velocity holds it back
   const DRIVE = 3 // hidden -> output: full thrust
@@ -55,10 +62,16 @@ export function instinctBrain(random: Random, inodes: number, hnodes: number, on
     wih[axis][axis] = -DAMPING
     wih[axis][2 + axis] = TARGET
     wih[axis][6 + axis] = TARGET
+    if (inodes > 9) wih[axis][8 + axis] = -caution
     who[axis][axis] = DRIVE
   }
   const jitter = (w: number) => w + random.normal(0, noise)
-  return { wih: wih.map((row) => row.map(jitter)), who: who.map((row) => row.map(jitter)) }
+  // without caution the sense of horns starts silent (no noise either), evolution decides what to do with it
+  const silent = (input: number) => input >= 8 && caution === 0
+  return {
+    wih: wih.map((row) => row.map((w, input) => (silent(input) ? 0 : jitter(w)))),
+    who: who.map((row) => row.map(jitter)),
+  }
 }
 
 export function think(brain: Brain, inputs: number[]): number[] {

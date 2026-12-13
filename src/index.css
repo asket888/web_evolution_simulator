@@ -9,6 +9,10 @@
   --blue: #c4e4f7;
   --pink: #fbd3de;
   --green: #d9f0b4;
+  /* colours of the most successful creatures: well-fed herbivores turn yellow, predators red */
+  --yellow: #f7d54a;
+  --orange: #f59a3c; /* a herbivore with the horn */
+  --red: #e5484d;
 
   /* Uneven corners make a plain border look drawn by hand. */
   --wobbly: 255px 15px 225px 15px / 15px 225px 15px 255px;
@@ -31,6 +35,9 @@
     --blue: #36617a;
     --pink: #7d4558;
     --green: #56702f;
+    --yellow: #c9a227;
+    --orange: #cf7a2e;
+    --red: #d24a50;
   }
 }
 
@@ -227,10 +234,58 @@ input {
   gap: 0.35rem;
 }
 
+/* A hand-drawn checkbox: a wobbly box with a check mark drawn in when it is on */
+.toggles {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  column-gap: 1.5rem;
+  margin-top: 0.7rem;
+}
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.toggle input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+.toggle .box {
+  display: inline-grid;
+  place-items: center;
+  width: 1.7rem;
+  height: 1.7rem;
+  border: 2px solid var(--ink);
+  border-radius: var(--wobbly-alt);
+  background: var(--paper);
+}
+.toggle .box svg {
+  width: 1.2rem;
+  height: 1.2rem;
+  opacity: 0;
+  transition: opacity 0.1s;
+}
+.toggle input:checked + .box {
+  background: var(--green);
+}
+.toggle input:checked + .box svg {
+  opacity: 1;
+}
+.toggle input:focus-visible + .box {
+  outline: 2px dashed var(--ink);
+  outline-offset: 3px;
+}
+
 /* A hand-drawn wavy line between the creatures and the playback controls */
 .divider {
   display: block;
-  width: min(100%, 20rem);
+  width: 100%;
   height: 12px;
   margin: 0.7rem auto 0.8rem;
   color: var(--ink-soft);
@@ -260,9 +315,59 @@ input {
 
 .stats {
   margin-top: 1rem;
-  padding: 0.9rem 1rem 0.7rem;
+  padding: 0.6rem 1rem;
   border: 2px dashed var(--ink);
   border-radius: var(--wobbly-alt);
+}
+
+.stats[open] {
+  padding-bottom: 0.7rem;
+}
+
+/* Collapsed by default: the summary line opens it */
+.stats summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+
+.stats summary::-webkit-details-marker {
+  display: none;
+}
+
+.stats summary h2 {
+  margin: 0;
+}
+
+.stats[open] summary {
+  margin-bottom: 0.3rem;
+}
+
+.stats summary:focus-visible {
+  outline: 2px dashed var(--ink);
+  outline-offset: 4px;
+  border-radius: 6px;
+}
+
+.chevron {
+  width: 1.1rem;
+  height: 1.1rem;
+  flex: none;
+  transition: transform 0.2s;
+}
+
+.stats[open] .chevron {
+  transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chevron {
+    transition: none;
+  }
 }
 
 .stats p {

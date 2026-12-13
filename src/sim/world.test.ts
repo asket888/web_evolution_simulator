@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { Brain } from './brain.ts'
+import { instinctBrain, type Brain } from './brain.ts'
 import { Organism, Predator } from './creature.ts'
 import { child, evolve } from './evolution.ts'
 import { Food } from './food.ts'
@@ -85,10 +85,10 @@ describe('herbivores', () => {
   it('feel a wall closer than org_wall_sense: 0 far away, 1 at the wall, the sign says which wall', () => {
     const o = org(0, 0)
     expect(o.inputs()).toHaveLength(s.org_inodes)
-    expect(o.inputs().slice(8)).toEqual([0, 0])
+    expect(o.inputs().slice(8, 10)).toEqual([0, 0])
     o.x = o.xMax - s.org_wall_sense / 2 // halfway into the sensing band of the right wall
     o.y = -o.yMax // touching the bottom wall
-    const [wx, wy] = o.inputs().slice(8)
+    const [wx, wy] = o.inputs().slice(8, 10)
     expect(wx).toBeCloseTo(0.5)
     expect(wy).toBeCloseTo(-1)
   })
@@ -214,6 +214,163 @@ describe('predators', () => {
     const o = org(0, 0)
     world([o], [p]).step()
     expect(o.killed).toBe(false)
+  })
+})
+
+describe('growth', () => {
+  it('a herbivore counts the food it eats and is drawn bigger with it, up to org_growth when fully fed', () => {
+    const o = org(0, 0)
+    Object.assign(o, { xTail: -1, x: 1 })
+    world([o], [], [food(0, 0.05)]).step()
+    expect(o.meals).toBe(1)
+    expect(o.drawRadius).toBeCloseTo(s.org_radius * (1 + s.org_growth / s.org_growth_meals))
+    o.meals = 100
+    expect(o.fed).toBe(1)
+    expect(o.drawRadius).toBeCloseTo(s.org_radius * (1 + s.org_growth))
+    expect(o.radius).toBe(s.org_radius) // only the picture grows: walls work as before
+  })
+
+  it('a predator counts the bodies it eats', () => {
+    const body = org(0, 0.05)
+    body.fitness = -1
+    body.edible = true
+    const p = pred(-1, 0, 1, 0)
+    world([body], [p]).step()
+    expect(p.meals).toBe(1)
+    expect(p.drawRadius).toBeGreaterThan(s.pred_radius)
+  })
+
+  it('the next generation is born small again', () => {
+    const w = new World(s)
+    w.organisms.forEach((o) => (o.meals = 50))
+    w.runGeneration() // ends right after breeding the next generation
+    expect(w.organisms.every((o) => o.meals === 0 && o.drawRadius === s.org_radius)).toBe(true)
+    expect(w.predators.every((p) => p.meals === 0 && p.drawRadius === s.pred_radius)).toBe(true)
+  })
+})
+
+describe('horn', () => {
+  const horned = (x: number, y: number) => {
+    const o = org(x, y)
+    o.meals = s.org_growth_meals // fully fed
+    return o
+  }
+  const bigPred = (xTail: number, yTail: number, x: number, y: number) => {
+    const p = pred(xTail, yTail, x, y)
+    p.meals = s.pred_growth_meals // fully fed: bigger than a horned herbivore
+    return p
+  }
+
+  it('only a fully fed herbivore has a horn; a well-fed predator is bigger than it, a hungry one smaller', () => {
+    const o = org(0, 0)
+    o.meals = s.org_growth_meals - 1
+    expect(o.horned).toBe(false)
+    o.meals = s.org_growth_meals
+    expect(o.horned).toBe(true)
+    expect(pred(0, 0, 0, 0).drawRadius).toBeLessThan(o.drawRadius)
+    expect(bigPred(0, 0, 0, 0).drawRadius).toBeGreaterThan(o.drawRadius)
+  })
+
+  it('a smaller predator cannot kill a horned herbivore and does not chase it', () => {
+    const o = horned(0, 0.05)
+    const p = pred(-1, 0, 1, 0)
+    world([o], [p]).step()
+    expect(o.killed).toBe(false)
+    expect(p.xToFood).toBe(0)
+  })
+
+  it('a bigger predator can kill a horned herbivore, but gets hurt by the horn', () => {
+    const o = horned(0, 0.05)
+    const p = bigPred(-1, 0, 1, 0)
+    const energy = p.fitness
+    world([o], [p]).step()
+    expect(o.killed).toBe(true)
+    expect(p.wounds).toBe(1)
+    expect(p.fitness).toBeCloseTo(energy - s.pred_horn_damage - s.pred_hunger_penalty)
+  })
+
+  it('a herbivore one meal short of the horn is prey even for a small predator, without any damage', () => {
+    const o = org(0, 0.05)
+    o.meals = s.org_growth_meals - 1
+    const p = pred(-1, 0, 1, 0)
+    world([o], [p]).step()
+    expect(o.killed).toBe(true)
+    expect(p.wounds).toBe(0)
+  })
+
+  it('a horned herbivore fears a bigger predator, not a smaller one; with fight back a smaller one pulls it', () => {
+    const o = horned(0, 0)
+    o.xToPredator = 1
+    o.predatorBigger = true
+    expect(o.inputs()[6]).toBeGreaterThan(0) // a threat: points at the predator
+    o.predatorBigger = false
+    expect(o.inputs()[6]).toBe(0)
+    expect(o.inputs()).toHaveLength(s.org_inodes)
+    const fighter = new Organism({ ...s, org_fight_back: true }, random, zeroBrain(s.org_inodes), 'fighter')
+    Object.assign(fighter, { x: 0, y: 0, xToPredator: 1, yToPredator: 0, meals: s.org_growth_meals, predatorBigger: false })
+    expect(fighter.inputs()[6]).toBeLessThan(0)
+  })
+
+  it('a predator feels the closest horned herbivore within pred_horn_sense, not ordinary ones', () => {
+    const p = pred(0, 0, 0, 0)
+    world([horned(1, 0), org(0.5, 0)], [p]).step()
+    expect(p.xToHorn).toBeCloseTo(1)
+    expect(p.inputs()).toHaveLength(s.pred_inodes)
+    expect(p.inputs()[8]).toBeCloseTo((1 - 1 / s.pred_horn_sense) * 1)
+    const far = pred(0, 0, 0, 0)
+    world([horned(s.pred_horn_sense + 0.5, 0)], [far]).step()
+    expect(far.xToHorn).toBe(0)
+  })
+
+  it('the horn hurts any predator that touches it, bigger or smaller, with or without fight back', () => {
+    for (const make of [pred, bigPred]) {
+      const o = horned(-0.5, 0)
+      Object.assign(o, { xTail: -0.5, x: 0.5 }) // swims through the predator
+      const p = make(0, 0, 0, 0)
+      const energy = p.fitness
+      world([o], [p]).step()
+      expect(p.wounds).toBe(1)
+      expect(p.fitness).toBeCloseTo(energy - s.org_attack_damage - s.pred_hunger_penalty)
+    }
+  })
+
+  it('an ordinary herbivore touching a predator does not hurt it', () => {
+    const o = org(-0.5, 0)
+    o.meals = s.org_growth_meals - 1
+    Object.assign(o, { xTail: -0.5, x: 0.5 })
+    const p = pred(0, 0, 0, 0)
+    world([o], [p]).step()
+    expect(p.wounds).toBe(0)
+  })
+
+  it('repeated horn hits can kill a predator', () => {
+    const o = horned(-0.5, 0)
+    const p = pred(0, 0, 0, 0)
+    const w = world([o], [p])
+    let hits = 0
+    while (p.alive && hits < 50) {
+      Object.assign(o, { xTail: -0.5, x: 0.5, y: 0, yTail: 0, fitness: 5 })
+      Object.assign(p, { x: 0, y: 0, xTail: 0, yTail: 0 })
+      w.step()
+      hits++
+    }
+    expect(p.alive).toBe(false)
+    expect(p.killedByPrey).toBe(true)
+  })
+})
+
+describe('predator instinct', () => {
+  it('without caution the sense of horns starts silent: zero weights for those inputs', () => {
+    const b = instinctBrain(new Random(9), s.pred_inodes, s.hnodes, s.onodes, 0.3)
+    expect(b.wih.every((row) => row[8] === 0 && row[9] === 0)).toBe(true)
+    expect(b.wih[0][2]).not.toBe(0) // the instinct to go for the prey is there
+  })
+
+  it('innate caution pushes away from a horned herbivore (negative weights on the horn inputs)', () => {
+    const b = instinctBrain(new Random(9), s.pred_inodes, s.hnodes, s.onodes, 0, 4)
+    expect(b.wih[0][8]).toBe(-4)
+    expect(b.wih[1][9]).toBe(-4)
+    expect(b.wih[0][2]).toBeGreaterThan(0)
   })
 })
 
