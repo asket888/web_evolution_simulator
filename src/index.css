@@ -150,6 +150,10 @@ input {
   opacity: 0.5;
   cursor: default;
 }
+.btn.icon {
+  min-width: 2.75rem;
+  padding: 0 0.6rem;
+}
 .btn.blue {
   background: var(--blue);
 }
@@ -173,6 +177,34 @@ input {
 .speeds .btn[aria-pressed='true'] {
   background: var(--blue);
   font-weight: 700;
+}
+
+/* On a phone the playback row (pause, speeds, +10 gens, new world) has to fit one line: smaller, tighter buttons */
+@media (max-width: 480px) {
+  .app {
+    padding-left: max(0.75rem, env(safe-area-inset-left));
+    padding-right: max(0.75rem, env(safe-area-inset-right));
+  }
+  .playback {
+    flex-wrap: nowrap;
+    gap: 0.15rem;
+  }
+  .playback .btn {
+    min-height: 2.6rem;
+    padding: 0 0.3rem;
+    font-size: min(0.8rem, 3.6vw); /* a bit smaller on the narrowest phones (360 px) so the row still fits */
+    white-space: nowrap;
+  }
+  .playback .btn.icon {
+    min-width: 2.6rem;
+  }
+  .playback .speeds {
+    gap: 0.2rem;
+  }
+  .playback .speeds .btn {
+    min-width: 2rem;
+    padding: 0 0.2rem;
+  }
 }
 
 

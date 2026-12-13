@@ -13,7 +13,6 @@ const SPEEDS = [
   { label: '½×', ticksPerSecond: 5, transitionMs: 2400 },
   { label: '1×', ticksPerSecond: 10, transitionMs: 2000 },
   { label: '5×', ticksPerSecond: 50, transitionMs: 1200 },
-  { label: '15×', ticksPerSecond: 150, transitionMs: 700 },
 ]
 const MAX_FRAME_MS = 100 // after a pause of the tab do not try to catch up on all the missed time
 const DEFAULT_SPEED = 1 // 1×
@@ -204,9 +203,15 @@ function App() {
         />
       </svg>
 
-      <section className="controls">
-        <button className={`btn ${playing ? 'pink' : 'blue'}`} onClick={() => setPlaying((p) => !p)} disabled={skipping}>
-          {playing ? 'Pause' : 'Play'}
+      <section className="controls playback">
+        <button
+          className={`btn icon ${playing ? 'pink' : 'blue'}`}
+          aria-label={playing ? 'Pause' : 'Play'}
+          title={playing ? 'Pause' : 'Play'}
+          onClick={() => setPlaying((p) => !p)}
+          disabled={skipping}
+        >
+          {playing ? <PauseIcon /> : <PlayIcon />}
         </button>
         <div className="speeds" role="group" aria-label="Speed">
           {SPEEDS.map((s, i) => (
@@ -215,11 +220,8 @@ function App() {
             </button>
           ))}
         </div>
-      </section>
-
-      <section className="controls">
         <button className="btn" onClick={() => (skipLeft.current += SKIP_GENERATIONS)}>
-          +{SKIP_GENERATIONS} generations
+          +{SKIP_GENERATIONS} gens
         </button>
         <button className="btn blue" onClick={() => setSetup((w) => ({ ...w, seed: randomSeed() }))}>
           New world
@@ -245,6 +247,18 @@ function App() {
     </main>
   )
 }
+
+/** Hand-drawn pause and play signs (slightly uneven lines, like the rest of the page). */
+const PauseIcon = () => (
+  <svg className="doodle-line" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
+    <path d="M6.2 3.6 L6 16.3 M13.8 3.4 L14.1 16.5" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+  </svg>
+)
+const PlayIcon = () => (
+  <svg className="doodle-line" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
+    <path d="M5.6 3.4 L16.4 10.2 L5.4 16.6 Z" fill="currentColor" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
+  </svg>
+)
 
 /** A hand-drawn counter: the label above, "− 30 +" below. */
 function Counter(props: {

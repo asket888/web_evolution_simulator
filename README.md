@@ -17,7 +17,8 @@ rewritten in TypeScript. The Python version is the reference for the simulation 
   pink fish – predators, gray dots – food, a pale face with crossed-out eyes and the tongue out – a dead herbivore
   (a body for predators), a pale fish belly up – a dead predator (it floats up to the surface);
   light and dark theme follow the system, the wobble of the lines stops if the system asks to reduce motion
-- Play / Pause, speed ½× … 15× (1× = 10 ticks per second, the same on any screen), **+10 generations** fast-forward
+- one row of playback controls: Play / Pause, speed ½× · 1× · 5× (1× = 10 ticks per second, the same on any screen),
+  **+10 gens** fast-forward, **New world**
 - a generation lasts 300 ticks (30 s at 1×); between generations the aquarium fades into fog with the number
   of the next generation and a short summary of the finished one
 - **New world**: starts over with a new random world
