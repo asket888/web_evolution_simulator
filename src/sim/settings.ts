@@ -144,7 +144,7 @@ export const defaultSettings: Settings = {
   pred_caution: 4,
   pred_horn_sense: 3,
   pred_growth: 0.5,
-  pred_growth_meals: 8,
+  pred_growth_meals: 5,
   pred_instinct: true,
   pred_instinct_noise: 0.3,
 

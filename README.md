@@ -23,7 +23,7 @@ fed ones, red – well-fed predators, gray dots – food.*
   light and dark theme follow the system, the wobble of the lines stops if the system asks to reduce motion
 - the most successful creatures stand out: every generation starts pale and small; a herbivore turns from pale
   green to yellow and grows with every food it eats (fully at 15), a predator from pale pink to red with every body
-  (fully at 8) – only the picture grows, the physics does not change
+  (fully at 5) – only the picture grows, the physics does not change
 - one row of playback controls: Play / Pause, speed ½× · 1× · 5× (1× = 10 ticks per second, the same on any screen),
   **+10 gens** fast-forward, **New world**
 - a generation lasts 300 ticks (30 s at 1×); between generations the aquarium fades into fog with the number
