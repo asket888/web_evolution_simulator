@@ -12,6 +12,55 @@ export function randomBrain(random: Random, inodes: number, hnodes: number, onod
   return { wih: matrix(hnodes, inodes), who: matrix(onodes, hnodes) }
 }
 
+/**
+ * Herbivore instinct for the first generation: swim to the closest food, flee from a close predator (the threat input
+ * grows as the predator comes closer) and slow down near the target. Built and jittered like `instinctBrain`.
+ */
+export function herbivoreInstinctBrain(random: Random, inodes: number, hnodes: number, onodes: number, noise: number): Brain {
+  // inputs: 0-1 velocity, 2-3 food, 4-5 neighbour, 6-7 predator threat (0..1, grows when it comes closer),
+  // 8-9 walls (0..1, grows near a wall)
+  const FOOD = 1.5
+  const FLEE = -6 // a close predator outweighs any food
+  const WALL = -3 // keep off the walls, so fleeing does not end in a corner
+  const DAMPING = 2
+  const DRIVE = 3
+  const wih = Array.from({ length: hnodes }, () => Array<number>(inodes).fill(0))
+  const who = Array.from({ length: onodes }, () => Array<number>(hnodes).fill(0))
+  for (const axis of [0, 1]) {
+    wih[axis][axis] = -DAMPING
+    wih[axis][2 + axis] = FOOD
+    wih[axis][6 + axis] = FLEE
+    if (8 + axis < inodes) wih[axis][8 + axis] = WALL
+    who[axis][axis] = DRIVE
+  }
+  const jitter = (w: number) => w + random.normal(0, noise)
+  return { wih: wih.map((row) => row.map(jitter)), who: who.map((row) => row.map(jitter)) }
+}
+
+/**
+ * Predator instinct for the first generation: swim to the closest target and slow down near it.
+ * Uses that the prey input is zero while a body is in sight and the body input is zero while hunting, so
+ * "prey + body" means "the body if there is one, otherwise the prey". Two hidden neurons steer along x and y
+ * (target direction minus own velocity, so it does not overshoot too much); the other neurons and all weights get
+ * gaussian noise, so every predator is a bit different and evolution has something to build on.
+ */
+export function instinctBrain(random: Random, inodes: number, hnodes: number, onodes: number, noise: number): Brain {
+  // inputs: 0-1 velocity, 2-3 prey, 4-5 neighbour, 6-7 body
+  const TARGET = 1.5 // how hard the direction to the target pulls (distances saturate tanh quickly)
+  const DAMPING = 2 // how much the own velocity holds it back
+  const DRIVE = 3 // hidden -> output: full thrust
+  const wih = Array.from({ length: hnodes }, () => Array<number>(inodes).fill(0))
+  const who = Array.from({ length: onodes }, () => Array<number>(hnodes).fill(0))
+  for (const axis of [0, 1]) {
+    wih[axis][axis] = -DAMPING
+    wih[axis][2 + axis] = TARGET
+    wih[axis][6 + axis] = TARGET
+    who[axis][axis] = DRIVE
+  }
+  const jitter = (w: number) => w + random.normal(0, noise)
+  return { wih: wih.map((row) => row.map(jitter)), who: who.map((row) => row.map(jitter)) }
+}
+
 export function think(brain: Brain, inputs: number[]): number[] {
   const hidden = brain.wih.map((row) => Math.tanh(dot(row, inputs)))
   return brain.who.map((row) => Math.tanh(dot(row, hidden)) * 0.5)

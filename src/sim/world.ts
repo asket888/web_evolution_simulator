@@ -1,4 +1,4 @@
-import { randomBrain } from './brain.ts'
+import { herbivoreInstinctBrain, instinctBrain, randomBrain } from './brain.ts'
 import { Organism, Predator } from './creature.ts'
 import { evolve } from './evolution.ts'
 import { Food } from './food.ts'
@@ -29,14 +29,30 @@ export class World {
     this.foods = Array.from({ length: s.food_num }, () => new Food(s, this.random))
     this.organisms = Array.from(
       { length: s.org_num },
-      (_, i) => new Organism(s, this.random, randomBrain(this.random, s.org_inodes, s.hnodes, s.onodes), `gen[x]-org[${i}]`),
+      (_, i) => new Organism(s, this.random, this.herbivoreBrain(), `gen[x]-org[${i}]`),
     )
     this.predators = s.pred_create
       ? Array.from(
           { length: s.pred_num },
-          (_, i) => new Predator(s, this.random, randomBrain(this.random, s.pred_inodes, s.hnodes, s.onodes), `gen[x]-pred[${i}]`),
+          (_, i) => new Predator(s, this.random, this.predatorBrain(), `gen[x]-pred[${i}]`),
         )
       : []
+  }
+
+  /** First-generation herbivore brain: random, or the instinct to eat and flee (org_instinct). */
+  private herbivoreBrain() {
+    const s = this.settings
+    return s.org_instinct
+      ? herbivoreInstinctBrain(this.random, s.org_inodes, s.hnodes, s.onodes, s.org_instinct_noise)
+      : randomBrain(this.random, s.org_inodes, s.hnodes, s.onodes)
+  }
+
+  /** First-generation predator brain: random, or the hunting instinct (pred_instinct). */
+  private predatorBrain() {
+    const s = this.settings
+    return s.pred_instinct
+      ? instinctBrain(this.random, s.pred_inodes, s.hnodes, s.onodes, s.pred_instinct_noise)
+      : randomBrain(this.random, s.pred_inodes, s.hnodes, s.onodes)
   }
 
   /** One tick. Returns the stats of the generation if this tick finished it, otherwise null. */

@@ -1,7 +1,10 @@
 /**
  * Simulation parameters. Names are the same as in the Python version (settings.py). Defaults differ in:
- * - ticks 200 instead of 100, with per-tick hunger and penalties halved (the same energy budget per generation)
+ * - ticks 300 instead of 100, with per-tick hunger and penalties divided by 3 (the same energy budget per generation)
+ * - 3 predators instead of 4, born with the hunting instinct (pred_instinct)
  * - org_radius / pred_radius: creatures touch walls with the edge of the body
+ * - pred_corpse_buoyancy: dead predators float up to the surface (the top wall)
+ * - org_wall_sense: herbivores feel the walls (two more inputs, org_inodes 10)
  */
 export interface Settings {
   // evolution
@@ -29,6 +32,9 @@ export interface Settings {
   org_org_penalty: number // energy lost per tick for touching another herbivore
   org_hunger_penalty: number // energy lost every tick
   org_wall_penalty: number // energy lost per tick at a wall
+  org_wall_sense: number // herbivores feel a wall from this distance (two inputs: closeness to the wall along x and y)
+  org_instinct: boolean // first-generation herbivores are born able to eat and flee (see herbivoreInstinctBrain)
+  org_instinct_noise: number
 
   // predators
   pred_create: boolean
@@ -46,6 +52,9 @@ export interface Settings {
   pred_pred_penalty: number
   pred_hunger_penalty: number
   pred_wall_penalty: number
+  pred_instinct: boolean // first-generation predators are born able to hunt (see instinctBrain), not with random brains
+  pred_instinct_noise: number // std of the noise on the instinct weights: every predator is a bit different
+  pred_corpse_buoyancy: number // a dead predator floats up: upward push per tick (top speed = buoyancy / (1 - corpse_momentum))
 
   // simulation
   seed: number
@@ -57,7 +66,7 @@ export interface Settings {
   y_max: number
 
   // neural network
-  org_inodes: number // herbivore inputs: velocity, food, neighbour, predator threat (x, y each)
+  org_inodes: number // herbivore inputs: velocity, food, neighbour, predator threat, walls (x, y each)
   pred_inodes: number // predator inputs: velocity, prey, neighbour, body (x, y each)
   hnodes: number
   onodes: number
@@ -67,7 +76,7 @@ export const defaultSettings: Settings = {
   gens: 100,
   org_num: 30,
   food_num: 15,
-  pred_num: 4,
+  pred_num: 3,
   elitism_org: 0.35,
   elitism_pred: 0.5,
   mutate: 0.1,
@@ -83,9 +92,12 @@ export const defaultSettings: Settings = {
   org_start_fitness: 5,
   org_eat_dist: 0.15,
   org_org_dist: 0.1,
-  org_org_penalty: 0.03,
-  org_hunger_penalty: 0.035,
-  org_wall_penalty: 0.015,
+  org_org_penalty: 0.02,
+  org_hunger_penalty: 0.0233,
+  org_wall_penalty: 0.01,
+  org_wall_sense: 1,
+  org_instinct: false,
+  org_instinct_noise: 0.3,
 
   pred_create: true,
   pred_radius: 0.1,
@@ -99,19 +111,22 @@ export const defaultSettings: Settings = {
   pred_carrion_energy: 6,
   pred_body_priority: 'always',
   pred_pred_dist: 0.2,
-  pred_pred_penalty: 0.1,
-  pred_hunger_penalty: 0.035,
-  pred_wall_penalty: 0.015,
+  pred_pred_penalty: 0.0667,
+  pred_hunger_penalty: 0.0233,
+  pred_wall_penalty: 0.01,
+  pred_corpse_buoyancy: 0.025,
+  pred_instinct: true,
+  pred_instinct_noise: 0.3,
 
   seed: 333,
-  ticks: 200,
+  ticks: 300,
   corpse_momentum: 0.7,
   x_min: -3,
   x_max: 3,
   y_min: -3,
   y_max: 3,
 
-  org_inodes: 8,
+  org_inodes: 10,
   pred_inodes: 8,
   hnodes: 5,
   onodes: 2,

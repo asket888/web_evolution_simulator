@@ -13,17 +13,22 @@ rewritten in TypeScript. The Python version is the reference for the simulation 
 
 ## What is on the page
 
-- the live aquarium: green – herbivores (with the tail of the last move), blue – food, red – predators,
-  yellow – dead herbivores (bodies), gray – dead predators
-- Play / Pause, speed ½× … 40× (1× = 15 ticks per second), **+10 generations** fast-forward
-- a generation lasts 200 ticks (~13 s at 1×); between generations the aquarium fades into fog with the number
+- the live aquarium in a hand-drawn (doodle) style, like a sketch on paper: green tadpoles – herbivores,
+  pink fish – predators, gray dots – food, a pale face with crossed-out eyes and the tongue out – a dead herbivore
+  (a body for predators), a pale fish belly up – a dead predator (it floats up to the surface);
+  light and dark theme follow the system, the wobble of the lines stops if the system asks to reduce motion
+- Play / Pause, speed ½× … 15× (1× = 10 ticks per second, the same on any screen), **+10 generations** fast-forward
+- a generation lasts 300 ticks (30 s at 1×); between generations the aquarium fades into fog with the number
   of the next generation and a short summary of the finished one
-- **Seed** + **New world**: the same seed gives the same run
+- **New world**: starts over with a new random world
+- **Herbivores** (5–50, step 5), **Predators** (0–5) and **Food** (10–30, step 5) counters: changing a number starts
+  a new world with it
 - stats of the last finished generation and a chart: herbivores / predators survived and herbivores killed by generation
 
 The rules are the same as in the Python version (see its README for how herbivores, predators and evolution work),
-except: a generation is 200 ticks instead of 100 with per-tick hunger and penalties halved (the same energy budget
-per generation), and creatures touch walls with the edge of the body, not the centre.
+except: a generation is 300 ticks instead of 100 with per-tick hunger and penalties divided by 3 (the same energy
+budget per generation), first-generation predators are born with a hunting instinct, creatures touch walls with the edge of the body, not the centre, and dead predators float up to the
+surface.
 
 ## Stack
 

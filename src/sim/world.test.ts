@@ -82,6 +82,17 @@ describe('herbivores', () => {
     expect(a.fitness).toBeCloseTo(s.org_start_fitness - s.org_org_penalty - s.org_hunger_penalty)
   })
 
+  it('feel a wall closer than org_wall_sense: 0 far away, 1 at the wall, the sign says which wall', () => {
+    const o = org(0, 0)
+    expect(o.inputs()).toHaveLength(s.org_inodes)
+    expect(o.inputs().slice(8)).toEqual([0, 0])
+    o.x = o.xMax - s.org_wall_sense / 2 // halfway into the sensing band of the right wall
+    o.y = -o.yMax // touching the bottom wall
+    const [wx, wy] = o.inputs().slice(8)
+    expect(wx).toBeCloseTo(0.5)
+    expect(wy).toBeCloseTo(-1)
+  })
+
   it('sense a predator as a threat that grows when it comes closer', () => {
     const o = org(0, 0)
     o.xToPredator = 4
@@ -111,6 +122,24 @@ describe('creatures', () => {
     p.xVelocity = -5 // no thrust (zero brain): -5 * momentum is still far beyond the limit
     p.think(s)
     expect(p.xVelocity).toBe(-s.pred_max_velocity)
+  })
+
+  it('dead predators float up to the surface and stay there', () => {
+    const p = pred(0, 0, 0, 0)
+    p.fitness = 0
+    let ticks = 0
+    for (; ticks < 300 && p.y < p.yMax; ticks++) p.think(s)
+    expect(p.y).toBeCloseTo(s.y_max + 1 - s.pred_radius)
+    expect(ticks).toBeLessThan(120)
+    for (let i = 0; i < 20; i++) p.think(s)
+    expect(p.y).toBeCloseTo(s.y_max + 1 - s.pred_radius)
+  })
+
+  it('dead herbivore bodies do not float', () => {
+    const o = org(0, 0)
+    o.fitness = 0
+    for (let i = 0; i < 50; i++) o.think(s)
+    expect(o.y).toBe(0)
   })
 
   it('dead bodies drift by inertia and slow down', () => {
@@ -223,6 +252,21 @@ describe('world', () => {
       return [w.runGeneration(), w.runGeneration()]
     }
     expect(run()).toEqual(run())
+  })
+
+  it.each([
+    [5, 0, 10],
+    [5, 1, 30],
+    [50, 5, 10],
+    [50, 5, 30],
+  ])('works with %i herbivores, %i predators and %i food (the limits of the page counters)', (herbivores, predators, food) => {
+    const w = new World({ ...s, org_num: herbivores, pred_num: predators, pred_create: predators > 0, food_num: food })
+    w.runGeneration()
+    w.runGeneration()
+    expect(w.organisms).toHaveLength(herbivores)
+    expect(w.predators).toHaveLength(predators)
+    expect(w.history.at(-1)?.count).toBe(herbivores)
+    expect(w.foods).toHaveLength(food)
   })
 
   it('a generation lasts settings.ticks ticks and breeds a full new population', () => {

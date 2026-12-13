@@ -70,7 +70,7 @@ export abstract class Creature {
     if (this.fitness <= 0) {
       // dead creature: no thrust, the body drifts by inertia and slows down
       this.xVelocity *= settings.corpse_momentum
-      this.yVelocity *= settings.corpse_momentum
+      this.yVelocity = this.yVelocity * settings.corpse_momentum + this.buoyancy(settings)
       this.move()
     } else {
       // network output is a thrust, velocity keeps momentum
@@ -82,6 +82,11 @@ export abstract class Creature {
         this.fitness -= settings[`${this.kind}_wall_penalty`]
       }
     }
+  }
+
+  /** Upward push on a dead body per tick (y grows upwards, to the surface of the water). */
+  protected buoyancy(_settings: Settings): number {
+    return 0
   }
 
   /** Hitting a wall (with the edge of the body) stops the movement into it, so the creature does not stay pressed to it. */
@@ -102,6 +107,7 @@ export abstract class Creature {
 /** Herbivore: looks for food, avoids other herbivores, walls and predators. */
 export class Organism extends Creature {
   readonly vision: number
+  readonly wallSense: number // distance from which a wall is felt
   edible = false // dead body that predators can eat (from the tick after death)
   killed = false // killed by a predator
   eaten = false // eaten by a predator: the body is gone
@@ -111,11 +117,14 @@ export class Organism extends Creature {
   constructor(settings: Settings, random: Random, brain: Brain, name: string) {
     super(settings, 'org', random, brain, name)
     this.vision = settings.org_vision_dist
+    this.wallSense = settings.org_wall_sense
   }
 
   /**
    * The predator is sensed as a threat: direction to it scaled by closeness (0 at the edge of vision, 1 at contact),
    * so a far predator does not distract from food and a close one dominates.
+   * Walls are sensed the same way along x and y: 0 farther than `wallSense`, 1 at the wall, the sign says which wall.
+   * Without it a herbivore fleeing a predator runs into the wall and gets cornered there.
    */
   inputs(): number[] {
     let threatX = 0
@@ -126,7 +135,8 @@ export class Organism extends Creature {
       threatX = this.xToPredator * closeness
       threatY = this.yToPredator * closeness
     }
-    return [...super.inputs(), threatX, threatY]
+    const wall = (pos: number, max: number) => Math.sign(pos) * Math.max(0, 1 - (max - Math.abs(pos)) / this.wallSense)
+    return [...super.inputs(), threatX, threatY, wall(this.x, this.xMax), wall(this.y, this.yMax)]
   }
 
   think(settings: Settings): void {
@@ -143,6 +153,11 @@ export class Predator extends Creature {
 
   constructor(settings: Settings, random: Random, brain: Brain, name: string) {
     super(settings, 'pred', random, brain, name)
+  }
+
+  /** A dead predator floats up to the surface (the top wall) and stays there, like a real fish. */
+  protected buoyancy(settings: Settings): number {
+    return settings.pred_corpse_buoyancy
   }
 
   inputs(): number[] {

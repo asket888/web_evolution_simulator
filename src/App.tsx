@@ -4,17 +4,18 @@ import type { GenerationStats } from './sim/stats'
 import { World } from './sim/world'
 import { drawAquarium } from './ui/drawAquarium'
 import { drawFastForward, drawTransition, type Transition } from './ui/drawTransition'
+import { DoodleDefs } from './ui/DoodleDefs'
 import { HistoryChart } from './ui/HistoryChart'
 
-// 1× = 15 ticks per second (a quarter of a tick per animation frame);
-// the fog between generations is shorter at higher speeds
+// Speed is in ticks per second of real time, so it is the same on 60 Hz and 120 Hz screens. 1× = 10 ticks per second
+// (a generation of 300 ticks lasts 30 s); the fog between generations is shorter at higher speeds.
 const SPEEDS = [
-  { label: '½×', ticksPerFrame: 0.125, transitionMs: 2400 },
-  { label: '1×', ticksPerFrame: 0.25, transitionMs: 2000 },
-  { label: '4×', ticksPerFrame: 1, transitionMs: 1200 },
-  { label: '12×', ticksPerFrame: 3, transitionMs: 700 },
-  { label: '40×', ticksPerFrame: 10, transitionMs: 400 },
+  { label: '½×', ticksPerSecond: 5, transitionMs: 2400 },
+  { label: '1×', ticksPerSecond: 10, transitionMs: 2000 },
+  { label: '5×', ticksPerSecond: 50, transitionMs: 1200 },
+  { label: '15×', ticksPerSecond: 150, transitionMs: 700 },
 ]
+const MAX_FRAME_MS = 100 // after a pause of the tab do not try to catch up on all the missed time
 const DEFAULT_SPEED = 1 // 1×
 const SKIP_GENERATIONS = 10
 const GENERATIONS_PER_FRAME_WHEN_SKIPPING = 2
@@ -39,32 +40,58 @@ function snapshot(world: World, skipLeft: number): View {
   }
 }
 
+const randomSeed = () => Math.floor(Math.random() * 2 ** 31)
+
+// how many creatures the aquarium can hold; changing a number starts a new world
+const HERBIVORES = { min: 5, max: 50, step: 5 }
+const PREDATORS = { min: 0, max: 5, step: 1 }
+const FOOD = { min: 10, max: 30, step: 5 }
+
+/** The world to create: a random seed and the chosen numbers of creatures. */
+interface WorldSetup {
+  seed: number
+  herbivores: number
+  predators: number
+  food: number
+}
+
 function App() {
   const canvas = useRef<HTMLCanvasElement>(null)
   const world = useRef<World | null>(null)
   const skipLeft = useRef(0)
   const transition = useRef<Transition | null>(null) // fog between generations
   const [view, setView] = useState<View | null>(null)
-  const [seed, setSeed] = useState(defaultSettings.seed)
-  // every 'New world' click creates a new world, even with the same seed
-  const [worldKey, setWorldKey] = useState({ seed: defaultSettings.seed, run: 0 })
+  // every 'New world' click or change of a number creates a new world with a random seed
+  const [setup, setSetup] = useState<WorldSetup>(() => ({
+    seed: randomSeed(),
+    herbivores: defaultSettings.org_num,
+    predators: defaultSettings.pred_num,
+    food: defaultSettings.food_num,
+  }))
   const [playing, setPlaying] = useState(true)
   const [speed, setSpeed] = useState(DEFAULT_SPEED)
 
   // a new world for every "New world" click
   useEffect(() => {
-    world.current = new World({ ...defaultSettings, seed: worldKey.seed })
+    world.current = new World({
+      ...defaultSettings,
+      seed: setup.seed,
+      org_num: setup.herbivores,
+      pred_num: setup.predators,
+      pred_create: setup.predators > 0,
+      food_num: setup.food,
+    })
     skipLeft.current = 0
     transition.current = null
     setView(snapshot(world.current, 0))
-  }, [worldKey])
+  }, [setup])
 
   // animation loop: simulate, draw the aquarium, refresh the panel a few times per second
   useEffect(() => {
     const ctx = canvas.current?.getContext('2d')
     if (!ctx) return
     let frame = 0
-    let pending = 0 // fractional ticks for slow speeds
+    let pending = 0 // fractional ticks between frames
     let id = 0
     let lastTime = 0
 
@@ -80,14 +107,14 @@ function App() {
             skipLeft.current--
           }
           transition.current = null
-          drawAquarium(ctx, w)
+          drawAquarium(ctx, w, now)
           drawFastForward(ctx, w.generation, skipLeft.current)
         } else {
           if (playing && transition.current) transition.current.elapsed += dt
           if (transition.current && transition.current.elapsed >= transition.current.duration) transition.current = null
 
           if (playing && !transition.current) {
-            pending += SPEEDS[speed].ticksPerFrame
+            pending += (SPEEDS[speed].ticksPerSecond * Math.min(dt, MAX_FRAME_MS)) / 1000
             for (; pending >= 1; pending--) {
               const finished = w.step()
               if (finished) {
@@ -104,8 +131,8 @@ function App() {
           }
 
           const t = transition.current
-          if (t) drawTransition(ctx, t, () => drawAquarium(ctx, w))
-          else drawAquarium(ctx, w)
+          if (t) drawTransition(ctx, t, () => drawAquarium(ctx, w, now))
+          else drawAquarium(ctx, w, now)
         }
         if (skipping || ++frame % PANEL_UPDATE_EVERY_FRAMES === 0) setView(snapshot(w, skipLeft.current))
       }
@@ -113,60 +140,102 @@ function App() {
     }
     id = requestAnimationFrame(loop)
     return () => cancelAnimationFrame(id)
-  }, [playing, speed, worldKey])
+  }, [playing, speed, setup])
 
   const last = view?.history.at(-1)
   const skipping = (view?.skipLeft ?? 0) > 0
 
   return (
     <main className="app">
-      <h1>Evolution simulator</h1>
+      <DoodleDefs />
+      <header className="title">
+        <h1>Evolution simulator</h1>
+      </header>
 
-      <canvas ref={canvas} className="aquarium" width={480} height={480} />
+      {/* drawn at twice the displayed size, so thin ink lines stay sharp on phones */}
+      <canvas ref={canvas} className="aquarium" width={960} height={960} />
 
       {view && (
         <section className="status">
           <span>
             Generation <b>{view.generation}</b>
           </span>
-          <span>
-            tick {view.tick} / {view.ticks}
-          </span>
-          {skipping && <span className="skipping">fast-forward: {view.skipLeft} left</span>}
+          {skipping ? (
+            <span className="soft">fast-forward: {view.skipLeft} left</span>
+          ) : (
+            <span className="soft">
+              tick {view.tick} / {view.ticks}
+            </span>
+          )}
         </section>
       )}
 
+      <section className="counters">
+        <Counter
+          label="Herbivores"
+          tone="green"
+          value={setup.herbivores}
+          range={HERBIVORES}
+          onChange={(herbivores) => setSetup({ ...setup, seed: randomSeed(), herbivores })}
+        />
+        <Counter
+          label="Predators"
+          tone="pink"
+          value={setup.predators}
+          range={PREDATORS}
+          onChange={(predators) => setSetup({ ...setup, seed: randomSeed(), predators })}
+        />
+        <Counter
+          label="Food"
+          tone="blue"
+          value={setup.food}
+          range={FOOD}
+          onChange={(food) => setSetup({ ...setup, seed: randomSeed(), food })}
+        />
+      </section>
+
+      <svg className="divider doodle-line" viewBox="0 0 320 12" preserveAspectRatio="none" aria-hidden="true">
+        <path
+          d="M2 6 C 22 1, 38 11, 58 6 S 98 1, 118 6 S 158 11, 178 6 S 218 1, 238 6 S 278 11, 298 6 S 314 4, 318 6"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+        />
+      </svg>
+
       <section className="controls">
-        <button onClick={() => setPlaying((p) => !p)} disabled={skipping}>
+        <button className={`btn ${playing ? 'pink' : 'blue'}`} onClick={() => setPlaying((p) => !p)} disabled={skipping}>
           {playing ? 'Pause' : 'Play'}
         </button>
         <div className="speeds" role="group" aria-label="Speed">
           {SPEEDS.map((s, i) => (
-            <button key={s.label} className={i === speed ? 'active' : ''} onClick={() => setSpeed(i)}>
+            <button key={s.label} className="btn" aria-pressed={i === speed} onClick={() => setSpeed(i)}>
               {s.label}
             </button>
           ))}
         </div>
-        <button onClick={() => (skipLeft.current += SKIP_GENERATIONS)}>+{SKIP_GENERATIONS} generations</button>
       </section>
 
       <section className="controls">
-        <label>
-          Seed <input type="number" value={seed} onChange={(e) => setSeed(Number(e.target.value))} />
-        </label>
-        <button onClick={() => setWorldKey((k) => ({ seed, run: k.run + 1 }))}>New world</button>
+        <button className="btn" onClick={() => (skipLeft.current += SKIP_GENERATIONS)}>
+          +{SKIP_GENERATIONS} generations
+        </button>
+        <button className="btn blue" onClick={() => setSetup((w) => ({ ...w, seed: randomSeed() }))}>
+          New world
+        </button>
       </section>
 
       {last && view && (
         <section className="stats">
           <h2>Generation {last.generation}</h2>
           <p>
-            <b className="herbivore">Herbivores</b> survived {last.survived}/{last.count} · killed {last.killed} · died{' '}
+            <b className="mark herbivore">Herbivores</b> survived {last.survived}/{last.count} · killed {last.killed} · died{' '}
             {last.died} · energy best {last.best.toFixed(1)}, avg {last.avg.toFixed(1)}
           </p>
           {last.predCount > 0 && (
             <p>
-              <b className="predator">Predators</b> survived {last.predSurvived}/{last.predCount} · bodies eaten{' '}
+              <b className="mark predator">Predators</b> survived {last.predSurvived}/{last.predCount} · bodies eaten{' '}
               {last.bodiesEaten} · energy avg {last.predAvg.toFixed(1)}
             </p>
           )}
@@ -174,6 +243,43 @@ function App() {
         </section>
       )}
     </main>
+  )
+}
+
+/** A hand-drawn counter: the label above, "− 30 +" below. */
+function Counter(props: {
+  label: string
+  tone: 'green' | 'pink' | 'blue'
+  value: number
+  range: { min: number; max: number; step: number }
+  onChange: (value: number) => void
+}) {
+  const { label, tone, value, range, onChange } = props
+  return (
+    <div className="counter" role="group" aria-label={label}>
+      <span className={`mark ${tone}`}>{label}</span>
+      <div className="counter-row">
+        <button
+          className="btn"
+          aria-label={`Less: ${label.toLowerCase()}`}
+          disabled={value <= range.min}
+          onClick={() => onChange(Math.max(range.min, value - range.step))}
+        >
+          −
+        </button>
+        <output className="count" aria-live="polite">
+          {value}
+        </output>
+        <button
+          className="btn"
+          aria-label={`More: ${label.toLowerCase()}`}
+          disabled={value >= range.max}
+          onClick={() => onChange(Math.min(range.max, value + range.step))}
+        >
+          +
+        </button>
+      </div>
+    </div>
   )
 }
 
